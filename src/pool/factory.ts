@@ -17,13 +17,20 @@ export type WorkerSource =
 /** Worker factory */
 type WorkerFactory = () => MaybeAsync<Worker>;
 
+const resolveNodeBlobUrl =
+    typeof process == 'object' && typeof process?.getBuiltinModule == 'function'
+        ? (url: string) => {
+              const { resolveObjectURL } = process.getBuiltinModule('node:buffer');
+              return resolveObjectURL(url);
+          }
+        : undefined;
+
 /** Create a worker from url */
 async function createWorkerFromUrl(url: string | URL, options: WorkerOptions): Promise<WorkerFactory> {
     const urlStr = typeof url == 'string' ? url : url.href;
-    if (urlStr.startsWith('blob:') && typeof process == 'object' && typeof process?.getBuiltinModule == 'function') {
+    if (resolveNodeBlobUrl && urlStr.startsWith('blob:')) {
         // Node.js environment with blob URL
-        const { resolveObjectURL } = process.getBuiltinModule('node:buffer');
-        const blob = resolveObjectURL(urlStr);
+        const blob = resolveNodeBlobUrl(urlStr);
         if (blob == null) {
             return () => {
                 throw new Error(`Cannot resolve blob URL: ${urlStr}`);
